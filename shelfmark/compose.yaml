@@ -12,6 +12,7 @@ services:
     volumes:
       - /nfs/share/data/shelfmark:/config
       - /nfs/share/books:/books          # same folder as Grimmory's /bookdrop
+      - /nfs/share/data/downloads:/data/downloads
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:8084/api/health"]
       interval: 30s
