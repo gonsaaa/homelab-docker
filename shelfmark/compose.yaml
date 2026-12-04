@@ -1,0 +1,35 @@
+services:
+  shelfmark:
+    image: ghcr.io/calibrain/shelfmark:v1.8.0
+    container_name: shelfmark
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Lisbon
+      - INGEST_DIR=/books
+      - BOOKS_OUTPUT_MODE=folder
+      - CALIBRE_WEB_URL=https://grimmory.gonsa.org   # header link to the library
+    volumes:
+      - /nfs/share/data/shelfmark:/config
+      - /nfs/share/books:/books          # same folder as Grimmory's /bookdrop
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8084/api/health"]
+      interval: 30s
+      timeout: 30s
+      retries: 3
+    mem_limit: 3g                       # bundled Chromium needs ~2 GB
+    networks:
+      - traefik-net
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-net
+      - traefik.http.services.shelfmark.loadbalancer.server.port=8084
+      - traefik.http.routers.shelfmark.rule=Host(`shelfmark.home.gonsa.org`)
+      - traefik.http.routers.shelfmark.entrypoints=https
+      - traefik.http.routers.shelfmark.tls.certresolver=cloudflare
+      - traefik.http.routers.shelfmark.middlewares=lan-only@file
+    restart: unless-stopped
+
+networks:
+  traefik-net:
+    external: true
