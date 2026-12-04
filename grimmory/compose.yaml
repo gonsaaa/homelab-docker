@@ -1,0 +1,73 @@
+services:
+  grimmory:
+    image: ghcr.io/grimmory-tools/grimmory:v3.4.1
+    container_name: grimmory
+    environment:
+      - USER_ID=1000
+      - GROUP_ID=1000
+      - TZ=Europe/Lisbon
+      - DATABASE_URL=jdbc:mariadb://grimmory-db:3306/grimmory
+      - DATABASE_USERNAME=grimmory
+      - DATABASE_PASSWORD=${GRIMMORY_DB_PASSWORD}
+      - SWAGGER_ENABLED=false
+      - FORCE_DISABLE_OIDC=false
+      - OIDC_ALLOW_UNSAFE_HOSTS=true   # authentik resolves to a LAN IP (split DNS)
+    depends_on:
+      grimmory-db:
+        condition: service_healthy
+    volumes:
+      - /nfs/share/data/grimmory/data:/app/data
+      - /nfs/share/books:/books
+      - /nfs/share/data/grimmory/bookdrop:/bookdrop
+    healthcheck:
+      test: wget -q --spider http://localhost:6060/api/v1/healthcheck
+      interval: 60s
+      retries: 5
+      start_period: 90s
+      timeout: 10s
+    networks:
+      - grimmory
+      - traefik-net
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-net
+      - traefik.http.services.grimmory.loadbalancer.server.port=6060
+      - traefik.http.routers.grimmory.rule=Host(`grimmory.home.gonsa.org`) || Host(`grimmory.gonsa.org`)
+      - traefik.http.routers.grimmory.entrypoints=https
+      - traefik.http.routers.grimmory.tls.certresolver=cloudflare
+      - traefik.http.routers.grimmory.middlewares=lan-only@file
+      - traefik.http.routers.grimmory.service=grimmory
+      # Public via Cloudflare tunnel. Delete these 5 lines to keep it LAN-only.
+      - traefik.http.routers.grimmory-tunnel.rule=Host(`grimmory.gonsa.org`)
+      - traefik.http.routers.grimmory-tunnel.entrypoints=https-tunnel
+      - traefik.http.routers.grimmory-tunnel.tls.certresolver=cloudflare
+      - traefik.http.routers.grimmory-tunnel.middlewares=rate-limit@file,geo-tunnel@file
+      - traefik.http.routers.grimmory-tunnel.service=grimmory
+    restart: unless-stopped
+
+  grimmory-db:
+    image: lscr.io/linuxserver/mariadb:11.4.8
+    container_name: grimmory-db
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Lisbon
+      - MYSQL_ROOT_PASSWORD=${GRIMMORY_DB_ROOT_PASSWORD}
+      - MYSQL_DATABASE=grimmory
+      - MYSQL_USER=grimmory
+      - MYSQL_PASSWORD=${GRIMMORY_DB_PASSWORD}
+    volumes:
+      - /nfs/share/data/grimmory/db:/config
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - grimmory
+    restart: unless-stopped
+
+networks:
+  grimmory:
+  traefik-net:
+    external: true
