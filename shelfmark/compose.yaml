@@ -22,13 +22,13 @@ services:
     networks:
       - traefik-net
     labels:
-      - traefik.enable=true
-      - traefik.docker.network=traefik-net
-      - traefik.http.services.shelfmark.loadbalancer.server.port=8084
-      - traefik.http.routers.shelfmark.rule=Host(`shelfmark.gonsa.org`)
+      - traefik.http.routers.shelfmark.rule=Host(`shelfmark.gonsa.org`) || Host(`shelfmark.home.gonsa.org`)
       - traefik.http.routers.shelfmark.entrypoints=https
       - traefik.http.routers.shelfmark.tls.certresolver=cloudflare
       - traefik.http.routers.shelfmark.middlewares=lan-only@file
+      - traefik.http.routers.shelfmark-http.rule=Host(`shelfmark.gonsa.org`) || Host(`shelfmark.home.gonsa.org`)
+      - traefik.http.routers.shelfmark-http.entrypoints=http
+      - traefik.http.routers.shelfmark-http.middlewares=redirect-to-https@docker
     restart: unless-stopped
 
 networks:
